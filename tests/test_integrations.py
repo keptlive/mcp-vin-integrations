@@ -58,6 +58,19 @@ class DataScopeTests(unittest.TestCase):
         self.assertEqual(result['vin'], '1HGCM82633A004352')
         self.assertIsNone(result['recalls']['count'])
 
+    def test_webui_attaches_full_report_source(self):
+        m = module('open-webui/vehicle_research.py')
+        events = []
+        async def emit(event):
+            events.append(event)
+        with patch.object(m, '_fetch', return_value=self.d):
+            result = json.loads(asyncio.run(m.Tools().research_vehicle('1HGCM82633A004352', emit)))
+        self.assertEqual(events[0]['type'], 'source')
+        self.assertEqual(events[0]['data']['metadata'][0]['url'], result['report_url'])
+        citation = json.loads(events[0]['data']['document'][0])
+        self.assertEqual(citation['vin_repair_status'], 'unknown')
+        self.assertIsNone(citation['model_year_recall_campaigns'])
+
 
 if __name__ == '__main__':
     unittest.main()
