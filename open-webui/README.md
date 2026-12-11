@@ -1,5 +1,7 @@
 # MCP.vin Vehicle Research for Open WebUI
 
+Install from the [Open WebUI Community tool entry](https://openwebui.com/posts/7145aa60-93fc-43fa-831f-25fba4b61b59), published as version 1.0.1.
+
 Copy [vehicle_research.py](vehicle_research.py) into a new tool in **Workspace → Tools** and save it. Enable the tool for a compatible model/chat using your Open WebUI tool controls.
 
 Try: **“Research VIN 1HGCM82633A004352. Explain the EPA match and distinguish model-year recall campaigns from this car's repair status.”**

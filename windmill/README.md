@@ -1,5 +1,7 @@
 # Research a vehicle by VIN in Windmill
 
+Use the published [Windmill Hub script](https://hub.windmill.dev/scripts/mcp.vin/23864/research-a-vehicle-by-vin-with-mcp.vin-mcp.vin). The Hub submission is also licensed under MIT-0, as required by that library; the repository remains MIT licensed.
+
 Create a Python script in Windmill and paste [vehicle_report.py](vehicle_report.py). The typed `main(vin: str)` entrypoint supplies the input schema; use `1HGCM82633A004352` as the example VIN. Test and deploy the script in your workspace.
 
 The adjacent `.script.yaml` contains metadata/schema for file-based workflows. No third-party Python package, resource credential or MCP.vin API key is required.
