@@ -1,0 +1,192 @@
+{
+  "name": "MCP.vin \u2014 VIN list to vehicle research CSV",
+  "nodes": [
+    {
+      "id": "start",
+      "name": "Run demo",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "input",
+      "name": "Example VINs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{vin:'1HGCM82633A004352'}}, {json:{vin:'1N4AL11D75C109151'}}];"
+      }
+    },
+    {
+      "id": "prepare",
+      "name": "Check VIN input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const values = $input.all().flatMap(i => {\n  const value = i.json.vin ?? i.json.VIN ?? i.json.VINs;\n  if (typeof value !== 'string') throw new Error('Input needs a vin, VIN or VINs text field.');\n  return value.split(/[\\s,;]+/).filter(Boolean);\n});\nif (!values.length || values.length > 10) throw new Error('Supply between 1 and 10 VINs per run.');\nreturn values.map(v => {\n  const vin = v.trim().toUpperCase();\n  if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) throw new Error('Invalid VIN format: ' + vin);\n  return { json: { vin } };\n});"
+      }
+    },
+    {
+      "id": "http",
+      "name": "Get MCP.vin report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "url": "=https://mcp.vin/api/vin/{{ $json.vin }}",
+        "options": {
+          "timeout": 60000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "summary",
+      "name": "Prepare spreadsheet rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Shared formatter embedded into the native n8n and Node-RED workflows.\nfunction summarize(d, requestedVin) {\n  const vin = d.vin || requestedVin;\n  if (d.valid !== true || !d.vehicle || typeof d.vehicle !== 'object') {\n    throw new Error('The service did not return a valid vehicle report.');\n  }\n  const v = d.vehicle, f = d.fuel_economy || {}, r = d.recalls || {};\n  const knownRecalls = r.available === true;\n  const fuelKnown = f.available === true;\n  return {\n    vin, year: v.year ?? null, make: v.make ?? null, model: v.model ?? null,\n    trim: v.trim ?? null, body_class: v.body_class ?? null,\n    engine_litres: d.engine?.displacement_l ?? null,\n    fuel_type: d.engine?.fuel_type ?? null,\n    transmission: d.transmission?.type ?? null,\n    combined_mpg: fuelKnown ? (f.combined_mpg ?? null) : null,\n    fuel_match: fuelKnown ? (f.match ?? null) : null,\n    fuel_variant: fuelKnown ? (f.matched_variant ?? null) : null,\n    fuel_summary: f.summary ?? null,\n    fuel_source: f.data_source ?? null,\n    fuel_source_url: f.source_url ?? null,\n    fuel_details: JSON.stringify(f),\n    model_year_recall_campaigns: knownRecalls ? (r.count ?? null) : null,\n    recall_coverage: knownRecalls ? 'available' : 'unknown',\n    recall_source: r.data_source ?? null,\n    vin_repair_status: 'unknown',\n    recall_scope: 'Model-year campaigns, not VIN-specific repair status. Check the manufacturer or NHTSA for this vehicle.',\n    recall_check_url: d.recall_status?.verification_url ?? `https://www.nhtsa.gov/recalls?vin=${vin}`,\n    decode_checks: JSON.stringify(d.decode_checks ?? null),\n    provenance: JSON.stringify(d.provenance ?? null),\n    assembled_at: d.provenance?.assembled_at ?? null,\n    report_url: `https://mcp.vin/${vin}`,\n    source: 'MCP.vin \u2014 NHTSA and EPA public data',\n  };\n}\n\nreturn $input.all().map(i => ({json:summarize(i.json, i.json.vin)}));"
+      }
+    },
+    {
+      "id": "csv",
+      "name": "Download vehicle CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1180,
+        300
+      ],
+      "parameters": {
+        "operation": "csv",
+        "options": {
+          "fileName": "mcp-vin-vehicle-research.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "id": "intro",
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -20
+      ],
+      "parameters": {
+        "width": 630,
+        "height": 240,
+        "content": "## VINs \u2192 vehicle research CSV\nRun the demo with two public example VINs, then edit **Example VINs** (maximum 10 per run). No API key, custom node or LLM is needed. Download the binary CSV from the final node.\n\nTo use your own sheet: connect Google Sheets **Get Row(s)** to **Check VIN input**, with a `vin` or `VIN` column, and at most 10 rows. An optional Google Sheets workflow is included in the repository.\n\n[Setup and source](https://github.com/keptlive/mcp-vin-integrations) \u00b7 [MCP.vin API](https://mcp.vin/vin-decoder-api/)"
+      }
+    },
+    {
+      "id": "scope",
+      "name": "Read the source scope",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -20
+      ],
+      "parameters": {
+        "width": 720,
+        "height": 240,
+        "content": "## What the output means\nModel-year recall campaigns are **not** open repairs on this VIN. `vin_repair_status` stays unknown; use `recall_check_url`. EPA matches describe configurations and may be approximate. Blank CSV cells are unknown, never zero. Full source/match details remain in JSON columns.\n\nRequests run one at a time, 3 seconds apart. HTTP errors stop the run; for 429 wait at least 60 seconds. Do not schedule more than one run per minute.\n\nVINs are sent to MCP.vin. Workflow executions/CSV files may retain them; choose retention settings appropriate to your use."
+      }
+    }
+  ],
+  "connections": {
+    "Run demo": {
+      "main": [
+        [
+          {
+            "node": "Example VINs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Example VINs": {
+      "main": [
+        [
+          {
+            "node": "Check VIN input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check VIN input": {
+      "main": [
+        [
+          {
+            "node": "Get MCP.vin report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get MCP.vin report": {
+      "main": [
+        [
+          {
+            "node": "Prepare spreadsheet rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare spreadsheet rows": {
+      "main": [
+        [
+          {
+            "node": "Download vehicle CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

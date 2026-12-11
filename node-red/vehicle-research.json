@@ -1,0 +1,195 @@
+[
+  {
+    "id": "mcpvin-flow",
+    "type": "tab",
+    "label": "MCP.vin Vehicle Research",
+    "disabled": false,
+    "info": "Visit /mcp-vin/report on your Node-RED instance. Standard nodes only; public lookups need no API key. Source: https://github.com/keptlive/mcp-vin-integrations. API: https://mcp.vin/vin-decoder-api/"
+  },
+  {
+    "id": "http-in",
+    "z": "mcpvin-flow",
+    "type": "http in",
+    "name": "Open /mcp-vin/report",
+    "x": 160,
+    "y": 180,
+    "wires": [
+      [
+        "prepare"
+      ]
+    ],
+    "url": "/mcp-vin/report",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "prepare",
+    "z": "mcpvin-flow",
+    "type": "function",
+    "name": "Validate VIN",
+    "x": 390,
+    "y": 180,
+    "wires": [
+      [
+        "pace"
+      ],
+      [
+        "render"
+      ]
+    ],
+    "func": "const vin = String(msg.req?.query?.vin || '').trim().toUpperCase();\nmsg.vin = vin;\nif (!vin) return [null,msg];\nif (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {\n  msg.problem='Enter a 17-character VIN; I, O and Q are not valid VIN letters.';\n  msg.statusCode=400;\n  return [null,msg];\n}\nmsg.url='https://mcp.vin/api/vin/'+vin;\nmsg.payload='';\nmsg.headers={Accept:'application/json'};\nreturn [msg,null];",
+    "outputs": 2,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "pace",
+    "z": "mcpvin-flow",
+    "type": "delay",
+    "name": "Pace: one lookup / 3s",
+    "x": 610,
+    "y": 160,
+    "wires": [
+      [
+        "fetch"
+      ]
+    ],
+    "pauseType": "rate",
+    "timeout": "3",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "3",
+    "rateUnits": "second",
+    "randomFirst": "1",
+    "randomLast": "5",
+    "randomUnits": "seconds",
+    "drop": false,
+    "allowrate": false,
+    "outputs": 1
+  },
+  {
+    "id": "fetch",
+    "z": "mcpvin-flow",
+    "type": "http request",
+    "name": "MCP.vin report",
+    "x": 850,
+    "y": 160,
+    "wires": [
+      [
+        "format"
+      ]
+    ],
+    "method": "GET",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "requestTimeout": "60000"
+  },
+  {
+    "id": "format",
+    "z": "mcpvin-flow",
+    "type": "function",
+    "name": "Keep scope and unknowns",
+    "x": 1100,
+    "y": 160,
+    "wires": [
+      [
+        "render"
+      ]
+    ],
+    "func": "// Shared formatter embedded into the native n8n and Node-RED workflows.\nfunction summarize(d, requestedVin) {\n  const vin = d.vin || requestedVin;\n  if (d.valid !== true || !d.vehicle || typeof d.vehicle !== 'object') {\n    throw new Error('The service did not return a valid vehicle report.');\n  }\n  const v = d.vehicle, f = d.fuel_economy || {}, r = d.recalls || {};\n  const knownRecalls = r.available === true;\n  const fuelKnown = f.available === true;\n  return {\n    vin, year: v.year ?? null, make: v.make ?? null, model: v.model ?? null,\n    trim: v.trim ?? null, body_class: v.body_class ?? null,\n    engine_litres: d.engine?.displacement_l ?? null,\n    fuel_type: d.engine?.fuel_type ?? null,\n    transmission: d.transmission?.type ?? null,\n    combined_mpg: fuelKnown ? (f.combined_mpg ?? null) : null,\n    fuel_match: fuelKnown ? (f.match ?? null) : null,\n    fuel_variant: fuelKnown ? (f.matched_variant ?? null) : null,\n    fuel_summary: f.summary ?? null,\n    fuel_source: f.data_source ?? null,\n    fuel_source_url: f.source_url ?? null,\n    fuel_details: JSON.stringify(f),\n    model_year_recall_campaigns: knownRecalls ? (r.count ?? null) : null,\n    recall_coverage: knownRecalls ? 'available' : 'unknown',\n    recall_source: r.data_source ?? null,\n    vin_repair_status: 'unknown',\n    recall_scope: 'Model-year campaigns, not VIN-specific repair status. Check the manufacturer or NHTSA for this vehicle.',\n    recall_check_url: d.recall_status?.verification_url ?? `https://www.nhtsa.gov/recalls?vin=${vin}`,\n    decode_checks: JSON.stringify(d.decode_checks ?? null),\n    provenance: JSON.stringify(d.provenance ?? null),\n    assembled_at: d.provenance?.assembled_at ?? null,\n    report_url: `https://mcp.vin/${vin}`,\n    source: 'MCP.vin \u2014 NHTSA and EPA public data',\n  };\n}\n\nif (msg.statusCode !== 200) {\n  msg.problem = msg.statusCode === 429 ? 'Rate limit reached. Wait at least 60 seconds.' : 'Vehicle lookup failed. Check the VIN or try again later.';\n} else {\n  try { msg.report=summarize(msg.payload,msg.vin); }\n  catch(e) { msg.problem=e.message; msg.statusCode=400; }\n}\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "render",
+    "z": "mcpvin-flow",
+    "type": "function",
+    "name": "Render vehicle card",
+    "x": 850,
+    "y": 320,
+    "wires": [
+      [
+        "response"
+      ]
+    ],
+    "func": "const escape = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst display = v => v === null || v === undefined || v === '' ? 'Unknown' : escape(v);\nconst r = msg.report;\nconst row = (label, value) => `<div class=\"row\"><dt>${label}</dt><dd>${display(value)}</dd></div>`;\nlet content = '';\nif (msg.problem) content = `<div class=\"notice error\" role=\"alert\">${escape(msg.problem)}</div>`;\nif (r) content = `<section class=\"card\"><span class=\"eyebrow\">VEHICLE REPORT</span><h2>${[r.year,r.make,r.model].map(escape).join(' ')}</h2><p>${escape(r.trim)} \u00b7 ${escape(r.body_class)}</p><dl>${row('Engine',r.engine_litres === null ? null : `${Number(r.engine_litres).toFixed(1)} L \u00b7 ${r.fuel_type ?? 'Unknown fuel'}`)}${row('Transmission',r.transmission)}${row('EPA configuration',r.fuel_variant)}${row('EPA fuel economy',r.fuel_summary)}${row('EPA match',r.fuel_match)}${row('Model-year campaigns',r.model_year_recall_campaigns)}${row('VIN repair status','Unknown')}</dl><div class=\"notice\">Recall campaigns concern the model year. They do not establish whether this car needs a repair. EPA figures describe a matched configuration.</div><a class=\"button\" href=\"https://mcp.vin/${escape(r.vin)}\" target=\"_blank\" rel=\"noopener\">Open full report \u2197</a><details><summary>Sources and matching details</summary><p>${display(r.fuel_source)}</p><p>${display(r.recall_source)}</p><p>Assembled: ${display(r.assembled_at)}</p><pre>${escape(r.provenance)}</pre><pre>${escape(r.fuel_details)}</pre><pre>${escape(r.decode_checks)}</pre></details></section>`;\nmsg.headers = {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};\nmsg.statusCode = msg.statusCode || 200;\nmsg.payload = `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Vehicle Research \u00b7 MCP.vin</title><style>\n*{box-sizing:border-box}body{margin:0;background:#f4f6f2;color:#18362e;font:16px/1.55 system-ui,sans-serif}main{max-width:820px;margin:48px auto;padding:0 24px}.eyebrow{font-size:12px;letter-spacing:.15em;font-weight:750;color:#557367}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.04em;line-height:1.1;margin:12px 0 18px}h2{font-size:30px;letter-spacing:-.03em;margin:8px 0}.intro{max-width:620px;color:#52665e}.card,form{background:white;border:1px solid #d9e1d8;border-radius:16px;padding:26px;margin:24px 0;box-shadow:0 4px 18px #18362e05}label{display:block;font-weight:650;margin-bottom:8px}.controls{display:flex;gap:10px}input{font:17px ui-monospace,monospace;width:100%;min-width:0;padding:13px;border:1px solid #91a69b;border-radius:7px;text-transform:uppercase}button,.button{font:600 15px system-ui,sans-serif;background:#17664f;color:white;border:0;border-radius:7px;padding:14px 18px;text-decoration:none;display:inline-block;cursor:pointer;white-space:nowrap}small{display:block;margin-top:10px;color:#63766b}.row{display:grid;grid-template-columns:185px 1fr;gap:14px;border-bottom:1px solid #e4e9e2;padding:12px 0}dt{color:#61746a}dd{margin:0;font-weight:550}.notice{background:#edf3e9;border-radius:7px;padding:14px;margin:18px 0;font-size:14px}.error{background:#fff0e8;color:#8c3c1d}details{margin-top:22px;font-size:13px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}footer{font-size:13px;color:#63766b}a{color:#17664f}@media(max-width:540px){main{margin-top:26px;padding:0 16px}.controls{flex-direction:column}.row{grid-template-columns:1fr;gap:2px}.card,form{padding:20px}}\n</style></head><body><main><span class=\"eyebrow\">MCP.VIN \u00d7 NODE-RED</span><h1>A vehicle report,<br>from one VIN.</h1><p class=\"intro\">Look up specifications, EPA fuel economy and model-year recall campaigns using public vehicle data.</p><form action=\"/mcp-vin/report\" method=\"get\"><label for=\"vin\">Vehicle identification number</label><div class=\"controls\"><input id=\"vin\" name=\"vin\" aria-label=\"17-character VIN\" maxlength=\"17\" minlength=\"17\" required pattern=\"[A-HJ-NPR-Za-hj-npr-z0-9]{17}\" value=\"${escape(msg.vin || '1HGCM82633A004352')}\"><button type=\"submit\">Research VIN \u2192</button></div><small>No MCP.vin API key needed. Your VIN is sent to MCP.vin. Example: a 2003 Honda Accord.</small></form>${content}<footer>Built with <a href=\"https://mcp.vin\">MCP.vin</a> and Node-RED. <a href=\"https://mcp.vin/vin-decoder-api/\">Data and API documentation</a> \u00b7 <a href=\"https://github.com/keptlive/mcp-vin-integrations\">Get this flow</a><p>Unknown values remain unknown. This is not a vehicle-history or repair-completion report.</p></footer></main></body></html>`;\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "response",
+    "z": "mcpvin-flow",
+    "type": "http response",
+    "name": "Return page",
+    "x": 1110,
+    "y": 320,
+    "wires": [],
+    "statusCode": "",
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    }
+  },
+  {
+    "id": "catch",
+    "z": "mcpvin-flow",
+    "type": "catch",
+    "name": "Network errors",
+    "x": 390,
+    "y": 420,
+    "wires": [
+      [
+        "error"
+      ]
+    ],
+    "scope": [
+      "fetch"
+    ],
+    "uncaught": false
+  },
+  {
+    "id": "error",
+    "z": "mcpvin-flow",
+    "type": "function",
+    "name": "Explain failed lookup",
+    "x": 620,
+    "y": 420,
+    "wires": [
+      [
+        "render"
+      ]
+    ],
+    "func": "msg.problem='MCP.vin could not be reached. Please try again later.'; msg.statusCode=502; return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "note",
+    "z": "mcpvin-flow",
+    "type": "comment",
+    "name": "Start here: deploy, open /mcp-vin/report",
+    "x": 300,
+    "y": 70,
+    "wires": [],
+    "info": "This flow adds a GET page to your Node-RED HTTP server. Use your usual access controls before exposing it publicly. VINs go to MCP.vin; they may appear in browser/server logs. Requests are paced, errors remain errors, and unknown data stays unknown. https://mcp.vin/vin-decoder-api/"
+  }
+]

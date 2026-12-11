@@ -1,0 +1,151 @@
+{
+  "info": {
+    "name": "MCP.vin \u2014 Vehicle Research Starter Kit",
+    "description": "Run these public vehicle lookups without API keys. Select the report request's Visualize tab for a compact vehicle card. Use the Collection Runner with 3000ms delay and do not exceed 30 requests/minute across clients. Replace the public example VIN with yours. VINs are sent to MCP.vin and may remain in your Postman history.\n\n[API documentation](https://mcp.vin/vin-decoder-api/) \u00b7 [Source and setup](https://github.com/keptlive/mcp-vin-integrations)\n\nCampaigns are not VIN repair status. EPA figures describe matched configurations. This is not a vehicle-history report.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://mcp.vin",
+      "type": "string"
+    },
+    {
+      "key": "vin",
+      "value": "1HGCM82633A004352",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Validate a VIN",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/vin/{{vin}}/validate",
+        "description": "Public lookup from MCP.vin. No API key. Preserve source coverage and unknowns. Recall campaigns are model-year data, not this vehicle's repair completion."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Valid example VIN', () => pm.expect(pm.response.json().valid).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vehicle research report",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/vin/{{vin}}",
+        "description": "Public lookup from MCP.vin. No API key. Preserve source coverage and unknowns. Recall campaigns are model-year data, not this vehicle's repair completion."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d=pm.response.json(); pm.test('Vehicle decoded',()=>{pm.expect(d.valid).to.eql(true);pm.expect(d.vehicle).to.have.property('make');}); pm.test('Repair status remains unknown',()=>{pm.expect(d.recall_status.open_count).to.eql(null);pm.expect(d.recall_status.completed_count).to.eql(null);}); pm.visualizer.set(\"<style>body{font:16px system-ui;color:#16313e;padding:24px}h1{margin:0 0 8px}td{padding:8px;border-bottom:1px solid #ddd}a{color:#007f6d}</style><h1>{{vehicle.year}} {{vehicle.make}} {{vehicle.model}}</h1><p>{{vin}}</p><table><tr><td>Body</td><td>{{vehicle.body_class}}</td></tr><tr><td>EPA configuration</td><td>{{fuel_economy.matched_variant}}</td></tr><tr><td>EPA fuel economy</td><td>{{fuel_economy.summary}}</td></tr></table><p>Model-year recall campaigns do not establish this VIN's repair status. Unknown values are not zero.</p><p><a href=\\\"https://mcp.vin/{{vin}}\\\">Open full MCP.vin report</a></p>\",d);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "EPA fuel economy and match details",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/vin/{{vin}}/fuel",
+        "description": "Public lookup from MCP.vin. No API key. Preserve source coverage and unknowns. Recall campaigns are model-year data, not this vehicle's repair completion."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Coverage is explicit',()=>pm.expect(pm.response.json()).to.have.property('available'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Model-year recall campaigns",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/vin/{{vin}}/recalls",
+        "description": "Public lookup from MCP.vin. No API key. Preserve source coverage and unknowns. Recall campaigns are model-year data, not this vehicle's repair completion."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Recall collection',()=>pm.expect(pm.response.json().recalls).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "VIN repair-check links (not repair status)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/vin/{{vin}}/recall-status",
+        "description": "Public lookup from MCP.vin. No API key. Preserve source coverage and unknowns. Recall campaigns are model-year data, not this vehicle's repair completion."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('No repair check claimed',()=>pm.expect(pm.response.json().checked_by_mcp_vin).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

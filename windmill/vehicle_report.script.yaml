@@ -1,0 +1,17 @@
+summary: Research a vehicle by VIN with MCP.vin
+description: |
+  Decode a VIN, inspect EPA configuration matches and model-year recall campaigns.
+  No API key. VIN repair status remains unknown. At most 30 report requests/minute
+  per IP; wait after HTTP 429. The VIN is sent to MCP.vin.
+  Documentation: https://mcp.vin/vin-decoder-api/
+  Source: https://github.com/keptlive/mcp-vin-integrations
+kind: script
+schema:
+  type: object
+  properties:
+    vin:
+      type: string
+      description: A 17-character vehicle identification number
+      default: 1HGCM82633A004352
+  required:
+    - vin
