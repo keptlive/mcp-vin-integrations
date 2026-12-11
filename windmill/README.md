@@ -6,6 +6,6 @@ The adjacent `.script.yaml` contains metadata/schema for file-based workflows. N
 
 The result includes vehicle specifications, complete EPA match data, up to five model-year recall campaigns, source provenance and report/verification links. API failures raise an explicit error. Rate-limit schedules to stay below 30 requests per minute per outbound IP; wait at least 60 seconds after HTTP 429.
 
-The Python `main` function has been run against the live API. Import and execution inside a full Windmill installation have not yet been tested. See [Windmill's Python script guide](https://www.windmill.dev/docs/getting_started/scripts_quickstart/python).
+Tested in a full Windmill v1.907.0 installation: native script import, dependency resolution and execution through the Python job worker all passed against the live API. The result preserved source provenance and unknown VIN-specific repair status. See [Windmill's Python script guide](https://www.windmill.dev/docs/getting_started/scripts_quickstart/python).
 
 [MCP.vin](https://mcp.vin/) · [API documentation](https://mcp.vin/vin-decoder-api/) · [Source](https://github.com/keptlive/mcp-vin-integrations)

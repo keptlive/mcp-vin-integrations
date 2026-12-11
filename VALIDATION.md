@@ -8,8 +8,12 @@ Checked 2026-12-11 against the live MCP.vin public API using public sample VINs.
 | Node-RED app | Imported and deployed in Node-RED 5.0.10 / Node.js 22.17.1; HTTP 200 real Honda report; Chrome visual review | Other screen sizes and deployment-specific authentication |
 | Postman collection | Newman 6.2.1, five live HTTP 200 responses, 11 passing assertions | Native Postman Visualize rendering |
 | Open WebUI tool | Actual async tool entrypoint returned live Honda report; error/unknown handling fixture tests | Full Open WebUI import and model tool calling |
-| Windmill script | Actual typed Python `main` returned live Honda report | Full Windmill import and job execution |
+| Windmill script | Full Windmill v1.907.0 server and Python worker: native script import, dependency lock and live job passed; script hash `9ee8dcb697bd3a6c` | Hub publication |
 
 Automated regressions: seven Python and five JavaScript tests passed. They cover unknown-vs-zero semantics, retained provenance/match details, invalid input before network, async/error behavior, n8n input limits and HTML escaping.
 
 Runtime tests were local and isolated. No production MCP.vin application changes were required. Runtime logs and live response fixtures are excluded from source control. Availability in this repository does not imply acceptance by any third-party template library.
+
+## Library publication
+
+The [Node-RED flow](https://flows.nodered.org/flow/5457ae1e8567acb9806e9cce9559ad57) is live. Its library page was reviewed in Chrome and returned HTTP 200 without authentication. Other library submissions remain pending.

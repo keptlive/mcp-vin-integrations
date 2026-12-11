@@ -1,5 +1,7 @@
 # A VIN research app in Node-RED
 
+**[Get this flow from the Node-RED library](https://flows.nodered.org/flow/5457ae1e8567acb9806e9cce9559ad57).**
+
 Import [vehicle-research.json](https://raw.githubusercontent.com/keptlive/mcp-vin-integrations/main/node-red/vehicle-research.json) through **Menu → Import**, then deploy.
 
 Open `/mcp-vin/report` on your Node-RED server, for example `http://localhost:1880/mcp-vin/report`. Enter `1HGCM82633A004352` and select **Research VIN**.
