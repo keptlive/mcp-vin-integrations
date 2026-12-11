@@ -14,6 +14,17 @@ Start with the two-VIN n8n demo or the Node-RED browser app. Both have been exec
 
 Public example VIN: `1HGCM82633A004352` ([2003 Honda Accord report](https://mcp.vin/1HGCM82633A004352)). The n8n demo also includes `1N4AL11D75C109151`.
 
+## Try a photo-to-price lookup in an MCP client
+
+Connect your client to [the hosted MCP endpoint](https://mcp.vin/mcp). Use [this synthetic VIN-label photo](https://raw.githubusercontent.com/keptlive/vin-mcp/v2.1.0/tests/fixtures/accord-label.jpg) to try the two calls below.
+
+1. Call `read_vin_image` with `image_base64` containing the JPEG bytes encoded as base64. The reader returns `1HGCM82633A004352` and asks you to compare it with the printed label.
+2. Once you confirm the VIN, call `decode_vin` with `{"vin":"1HGCM82633A004352","sections":["specs","recalls","price"]}`.
+
+On December 11, 2026, this returned a **2003 Honda Accord EX-V6**, **24 model-year recall campaigns**, and **45 dealer asking-price comparables**. The low, middle and high asking figures were **$4,000, $5,800 and $7,000**. Inventory and campaign counts change. Use the source date and sample size in your response, and check the manufacturer's lookup for the individual car's recall repair status.
+
+The [open-source decoder](https://github.com/keptlive/vin-mcp/releases/tag/v2.1.0) can also read the image and decode the VIN on your machine. Its local database includes [26 documented NHTSA vPIC corrections](https://github.com/keptlive/vin-mcp/blob/main/docs/vpic-rule-fixes.md). The hosted price lookup uses MCP.vin's own dealer-listing index.
+
 ## What these tools report
 
 - Decoded vehicle specifications and source provenance.
