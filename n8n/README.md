@@ -1,5 +1,7 @@
 # VINs to a vehicle research CSV
 
+The manual template was submitted to n8n for human review on December 11, 2026 (submission 24851, “Generate vehicle research CSV from VINs with MCP.vin”). n8n estimates 3–5 business days; it is not yet a published library listing. The download below is available now.
+
 Download [vin-research.json](https://raw.githubusercontent.com/keptlive/mcp-vin-integrations/main/n8n/vin-research.json), then use n8n's **Import from File** to create a workflow.
 
 1. Open the imported workflow and execute it manually.
